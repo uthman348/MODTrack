@@ -907,53 +907,173 @@ class TrackingEvaluation(object):
         return self.MOTA, self.MOTP, self.recall, self.precision, self.F1, self.fp, self.fn, self.id_switches
 
 
+# def evaluate(result_sha, result_root, part, gt_path, logger):
+#     """
+#         Entry point for evaluation, will load the data and start evaluation for
+#         CAR and PEDESTRIAN if available.
+#     """
+
+#     # start evaluation and instanciated eval object
+#     #logger.info("Processing Result for KITTI Tracking Benchmark")
+
+#     if logger:
+#         logger.info("Processing Result for KITTI Tracking Benchmark")
+#     else:
+#         print("Processing Result for KITTI Tracking Benchmark")
+
+#     classes = []
+#     for c in ("car", "pedestrian"):
+#         e = TrackingEvaluation(t_sha=result_sha, result_root=result_root, part=part, cls=c, gt_path=gt_path)
+#         # load tracker data and check provided classes
+#         try:
+#             if not e.loadTracker(logger):
+#                 continue
+#             logger.info("Loading Results - Success")
+#             logger.info("Evaluate Object Class: %s" % c.upper())
+#             classes.append(c)
+#         except:
+#             logger.info("Feel free to contact us (lenz@kit.edu), if you receive this error message:")
+#             logger.info("   Caught exception while loading result data.")
+#             break
+#         # load groundtruth data for this class
+#         if not e.loadGroundtruth(logger):
+#             raise ValueError("Ground truth not found.")
+#         logger.info("Loading Groundtruth - Success")
+#         # sanity checks
+#         if len(e.groundtruth) is not len(e.tracker):
+#             logger.info("The uploaded data does not provide results for every sequence.")
+#             return False
+#         if logger:
+#             logger.info("Loaded %d Sequences." % len(e.groundtruth))
+#             logger.info("Start Evaluation...")
+#         else:
+#             print("Loaded %d Sequences." % len(e.groundtruth))
+#             print("Start Evaluation...")
+#         # create needed directories, evaluate and save stats
+#         try:
+#             e.createEvalDir(logger=logger)
+#         except:
+#             if logger:
+#                 logger.info("Feel free to contact us (lenz@kit.edu), if you receive this error message:")
+#                 logger.info("   Caught exception while creating results.")
+#             else:
+#                 print("Caught exception while creating results. Contact lenz@kit.edu")
+
+#         if e.compute3rdPartyMetrics(logger):
+#             MOTA, MOTP, recall, prec, F1, fp, fn, id_switches = e.saveToStats(logger)
+#             return MOTA
+#         else:
+#             if logger:
+#                 logger.info("There seem to be no true positives or false positives at all in the submitted data.")
+#             else:
+#                 print("There seem to be no true positives or false positives at all in the submitted data.")
+#             #logger.info("There seem to be no true positives or false positives at all in the submitted data.")
+
+#     # finish
+#     if len(classes) == 0:
+#         if logger:
+#             logger.info("The uploaded results could not be evaluated. Check for format errors.")
+#         else:
+#             print("The uploaded results could not be evaluated. Check for format errors.")
+#         return False
+    
+#     if logger:
+#         logger.info("Thank you for participating in our benchmark!")
+#     else:
+#         print("Thank you for participating in our benchmark!")
+
+#     return True
+
+
 def evaluate(result_sha, result_root, part, gt_path, logger):
     """
         Entry point for evaluation, will load the data and start evaluation for
         CAR and PEDESTRIAN if available.
     """
 
-    # start evaluation and instanciated eval object
-    logger.info("Processing Result for KITTI Tracking Benchmark")
+    # Safe logger call
+    if logger:
+        logger.info("Processing Result for KITTI Tracking Benchmark")
+    else:
+        print("Processing Result for KITTI Tracking Benchmark")
+
     classes = []
     for c in ("car", "pedestrian"):
         e = TrackingEvaluation(t_sha=result_sha, result_root=result_root, part=part, cls=c, gt_path=gt_path)
-        # load tracker data and check provided classes
+
         try:
             if not e.loadTracker(logger):
                 continue
-            logger.info("Loading Results - Success")
-            logger.info("Evaluate Object Class: %s" % c.upper())
+            if logger:
+                logger.info("Loading Results - Success")
+                logger.info("Evaluate Object Class: %s" % c.upper())
+            else:
+                print("Loading Results - Success")
+                print("Evaluate Object Class:", c.upper())
+
             classes.append(c)
+
         except:
-            logger.info("Feel free to contact us (lenz@kit.edu), if you receive this error message:")
-            logger.info("   Caught exception while loading result data.")
+            if logger:
+                logger.info("Feel free to contact us (lenz@kit.edu), if you receive this error message:")
+                logger.info("   Caught exception while loading result data.")
+            else:
+                print("Caught exception while loading result data. Contact lenz@kit.edu")
             break
-        # load groundtruth data for this class
+
         if not e.loadGroundtruth(logger):
             raise ValueError("Ground truth not found.")
-        logger.info("Loading Groundtruth - Success")
+
+        if logger:
+            logger.info("Loading Groundtruth - Success")
+        else:
+            print("Loading Groundtruth - Success")
+
         # sanity checks
-        if len(e.groundtruth) is not len(e.tracker):
-            logger.info("The uploaded data does not provide results for every sequence.")
+        if len(e.groundtruth) != len(e.tracker):
+            if logger:
+                logger.info("The uploaded data does not provide results for every sequence.")
+            else:
+                print("The uploaded data does not provide results for every sequence.")
             return False
-        logger.info("Loaded %d Sequences." % len(e.groundtruth))
-        logger.info("Start Evaluation...")
-        # create needed directories, evaluate and save stats
+
+        if logger:
+            logger.info("Loaded %d Sequences." % len(e.groundtruth))
+            logger.info("Start Evaluation...")
+        else:
+            print("Loaded %d Sequences." % len(e.groundtruth))
+            print("Start Evaluation...")
+
         try:
             e.createEvalDir(logger=logger)
         except:
-            logger.info("Feel free to contact us (lenz@kit.edu), if you receive this error message:")
-            logger.info("   Caught exception while creating results.")
+            if logger:
+                logger.info("Feel free to contact us (lenz@kit.edu), if you receive this error message:")
+                logger.info("   Caught exception while creating results.")
+            else:
+                print("Caught exception while creating results. Contact lenz@kit.edu")
+
         if e.compute3rdPartyMetrics(logger):
             MOTA, MOTP, recall, prec, F1, fp, fn, id_switches = e.saveToStats(logger)
             return MOTA
         else:
-            logger.info("There seem to be no true positives or false positives at all in the submitted data.")
+            if logger:
+                logger.info("There seem to be no true positives or false positives at all in the submitted data.")
+            else:
+                print("There seem to be no true positives or false positives at all in the submitted data.")
 
     # finish
     if len(classes) == 0:
-        logger.info("The uploaded results could not be evaluated. Check for format errors.")
+        if logger:
+            logger.info("The uploaded results could not be evaluated. Check for format errors.")
+        else:
+            print("The uploaded results could not be evaluated. Check for format errors.")
         return False
-    logger.info("Thank you for participating in our benchmark!")
+
+    if logger:
+        logger.info("Thank you for participating in our benchmark!")
+    else:
+        print("Thank you for participating in our benchmark!")
+
     return True
+

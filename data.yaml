@@ -1,0 +1,11 @@
+# data.yaml for YOLOv8 training
+#path: data/yolo_dataset
+#train: images/train
+train: /home/umusa/JMODT/data/yolo_dataset/images/train
+#val: images/val
+
+val: /home/umusa/JMODT/data/yolo_dataset/images/val
+
+nc: 2
+names: ['car', 'pedestrian']
+

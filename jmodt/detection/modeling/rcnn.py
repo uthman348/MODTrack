@@ -23,7 +23,7 @@ class RCNN(nn.Module):
                                                    bn=cfg.RCNN.USE_BN)
             c_out = cfg.RCNN.XYZ_UP_LAYER[-1]
             self.merge_down_layer = pt_utils.SharedMLP([c_out * 2, c_out], bn=cfg.RCNN.USE_BN)
-
+            channel_in = c_out
         for k in range(cfg.RCNN.SA_CONFIG.NPOINTS.__len__()):
             mlps = [channel_in] + cfg.RCNN.SA_CONFIG.MLPS[k]
 
@@ -33,7 +33,7 @@ class RCNN(nn.Module):
                     npoint=npoint,
                     radius=cfg.RCNN.SA_CONFIG.RADIUS[k],
                     nsample=cfg.RCNN.SA_CONFIG.NSAMPLE[k],
-                    mlp=mlps,
+                    mlp = mlps,
                     use_xyz=use_xyz,
                     bn=cfg.RCNN.USE_BN
                 )

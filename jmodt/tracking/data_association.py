@@ -1,138 +1,239 @@
+# import numpy as np
+# import torch
+# from ortools.linear_solver import pywraplp
+# from scipy.optimize import linear_sum_assignment
+
+# from jmodt.ops.iou3d.iou3d_utils import boxes_iou3d_gpu
+# from jmodt.utils import kitti_utils
+
+
+# def boxes_dist_gpu(boxes_a, boxes_b):
+#     """
+#     :param boxes_a: (M, 7) [x, y, z, h, w, l, ry]
+#     :param boxes_b: (N, 7) [x, y, z, h, w, l, ry]
+#     :return:
+#         distance: (M, N)
+#     """
+#     m = len(boxes_a)
+#     n = len(boxes_b)
+#     boxes_a_corners = kitti_utils.boxes3d_to_corners3d_torch(boxes_a)
+#     boxes_b_corners = kitti_utils.boxes3d_to_corners3d_torch(boxes_b)
+#     center_distance = torch.linalg.norm(
+#         boxes_a[:, :3].unsqueeze(1).repeat(1, n, 1) - boxes_b[:, :3].unsqueeze(0).repeat(m, 1, 1),
+#         ord=2, dim=-1)
+#     corner_distance, _ = torch.max(torch.linalg.norm(
+#         boxes_a_corners.view(m, 1, 8, 1, 3).repeat(1, n, 1, 8, 1)
+#         - boxes_b_corners.view(1, n, 1, 8, 3).repeat(m, 1, 8, 1, 1),
+#         ord=2, dim=-1).view(m, n, 64), dim=-1)
+#     return 1. - center_distance / corner_distance
+
+
+# def ortools_solve(det_boxes,
+#                   pred_boxes,
+#                   cls_score,
+#                   link_score,
+#                   new_score,
+#                   end_score,
+#                   w_app,
+#                   w_iou,
+#                   w_dis):
+#     num_det = len(det_boxes)
+#     num_pred = len(pred_boxes)
+#     iou_matrix = boxes_iou3d_gpu(pred_boxes, det_boxes)
+#     dis_matrix = boxes_dist_gpu(pred_boxes, det_boxes)
+#     link_matrix = link_score * w_app + iou_matrix * w_iou + dis_matrix * w_dis
+#     #link_matrix = link_matrix.cpu().numpy()
+#     link_matrix = link_matrix.detach().cpu().numpy()
+#     solver = pywraplp.Solver('SolveAssignmentProblemMIP',
+#                              pywraplp.Solver.CBC_MIXED_INTEGER_PROGRAMMING)
+#     y_det = {}
+#     y_new = {}
+#     y_end = {}
+#     y_link = {}
+#     for i in range(len(cls_score)):
+#         y_det[i] = solver.BoolVar('y_det[%i]' % i)
+#         y_new[i] = solver.BoolVar('y_new[%i]' % i)
+#         y_end[i] = solver.BoolVar('y_end[%i]' % i)
+#     w_link_y = []
+#     for j in range(num_pred):
+#         y_link[j] = {}
+#         for k in range(num_det):
+#             y_link[j][k] = solver.BoolVar(f'y_link[{j}, {k}]')
+#             w_link_y.append(y_link[j][k] * link_matrix[j, k])
+#     w_det_y = [y_det[i] * cls_score[i] for i in range(len(cls_score))]
+#     w_new_y = [y_new[i] * new_score[i] for i in range(len(cls_score))]
+#     w_end_y = [y_end[i] * end_score[i] for i in range(len(cls_score))]
+
+#     # Objective
+#     solver.Maximize(solver.Sum(w_det_y + w_new_y + w_end_y + w_link_y))
+
+#     # Constraints
+#     for j in range(num_pred):
+#         det_idx = j
+#         # pred = link + end
+#         solver.Add(
+#             solver.Sum([y_end[det_idx], (-1) * y_det[det_idx]] +
+#                        [y_link[j][k] for k in range(num_det)]) == 0)
+
+#     for k in range(num_det):
+#         det_idx = num_pred + k
+#         # det = link + start
+#         solver.Add(
+#             solver.Sum([y_new[det_idx], (-1) * y_det[det_idx]] +
+#                        [y_link[j][k] for j in range(num_pred)]) == 0)
+
+#     solver.Solve()
+
+#     assign_det = torch.zeros(len(cls_score))
+#     assign_new = torch.zeros(len(cls_score))
+#     assign_end = torch.zeros(len(cls_score))
+#     assign_link = torch.zeros(num_pred, num_det)
+
+#     for j in range(num_pred):
+#         for k in range(num_det):
+#             assign_link[j][k] = y_link[j][k].solution_value()
+
+#     for i in range(len(cls_score)):
+#         assign_det[i] = y_det[i].solution_value()
+#         assign_new[i] = y_new[i].solution_value()
+#         assign_end[i] = y_end[i].solution_value()
+
+#     matched = torch.nonzero(assign_link, as_tuple=False).tolist()
+#     unmatched_detections = torch.flatten(torch.nonzero(assign_new[num_pred:], as_tuple=False)).tolist()
+#     tentative_detections = torch.flatten(torch.nonzero((assign_det[num_pred:] == 0), as_tuple=False)).tolist()
+
+#     return matched, unmatched_detections, tentative_detections
+
+
+# def hungarian_match(det_boxes,
+#                     pred_boxes,
+#                     det_scores,
+#                     link_scores,
+#                     w_app,
+#                     w_iou,
+#                     w_dis,
+#                     score_threshold=0,
+#                     match_threshold=0
+#     ):
+#     iou_matrix = boxes_iou3d_gpu(pred_boxes, det_boxes)
+#     dis_matrix = boxes_dist_gpu(pred_boxes, det_boxes)
+#     link_matrix = link_scores * w_app + iou_matrix * w_iou + dis_matrix * w_dis
+#     link_matrix = link_matrix.cpu().numpy()
+
+#     row_ind, col_ind = linear_sum_assignment(link_matrix, maximize=True)
+#     valid_mask = link_matrix[row_ind, col_ind] > match_threshold
+#     row_ind = row_ind[valid_mask]
+#     col_ind = col_ind[valid_mask]
+
+#     unmatched_detections = []
+#     tentative_detections = []
+#     for d in range(len(det_scores)):
+#         if d not in row_ind:
+#             if det_scores[d] > score_threshold:
+#                 unmatched_detections.append(d)
+#             else:
+#                 tentative_detections.append(d)
+
+#     matched = np.vstack((row_ind, col_ind)).T.tolist()
+
+#     return matched, unmatched_detections, tentative_detections
+
+
+
+
+
+
+# jmodt/tracking/data_association.py
+
 import numpy as np
-import torch
 from ortools.linear_solver import pywraplp
-from scipy.optimize import linear_sum_assignment
-
-from jmodt.ops.iou3d.iou3d_utils import boxes_iou3d_gpu
-from jmodt.utils import kitti_utils
 
 
-def boxes_dist_gpu(boxes_a, boxes_b):
+def ortools_solve(link_scores, start_scores, end_scores, link_thresh, start_thresh, match_thresh):
     """
-    :param boxes_a: (M, 7) [x, y, z, h, w, l, ry]
-    :param boxes_b: (N, 7) [x, y, z, h, w, l, ry]
-    :return:
-        distance: (M, N)
+    MIP solver using ORTools for optimal assignment.
+    Args:
+        link_scores: (M, N) matrix, matching existing tracks to detections
+        start_scores: (N,) array, score for starting new tracks
+        end_scores: (M,) array, score for ending tracks
+        link_thresh, start_thresh, match_thresh: thresholds
+    Returns:
+        matched: list of (track_idx, det_idx) matches
+        unmatched_dets: list of detection indices
+        unmatched_tracks: list of track indices
     """
-    m = len(boxes_a)
-    n = len(boxes_b)
-    boxes_a_corners = kitti_utils.boxes3d_to_corners3d_torch(boxes_a)
-    boxes_b_corners = kitti_utils.boxes3d_to_corners3d_torch(boxes_b)
-    center_distance = torch.linalg.norm(
-        boxes_a[:, :3].unsqueeze(1).repeat(1, n, 1) - boxes_b[:, :3].unsqueeze(0).repeat(m, 1, 1),
-        ord=2, dim=-1)
-    corner_distance, _ = torch.max(torch.linalg.norm(
-        boxes_a_corners.view(m, 1, 8, 1, 3).repeat(1, n, 1, 8, 1)
-        - boxes_b_corners.view(1, n, 1, 8, 3).repeat(m, 1, 8, 1, 1),
-        ord=2, dim=-1).view(m, n, 64), dim=-1)
-    return 1. - center_distance / corner_distance
 
+    num_tracks, num_dets = link_scores.shape
+    solver = pywraplp.Solver.CreateSolver('CBC')
 
-def ortools_solve(det_boxes,
-                  pred_boxes,
-                  cls_score,
-                  link_score,
-                  new_score,
-                  end_score,
-                  w_app,
-                  w_iou,
-                  w_dis):
-    num_det = len(det_boxes)
-    num_pred = len(pred_boxes)
-    iou_matrix = boxes_iou3d_gpu(pred_boxes, det_boxes)
-    dis_matrix = boxes_dist_gpu(pred_boxes, det_boxes)
-    link_matrix = link_score * w_app + iou_matrix * w_iou + dis_matrix * w_dis
-    link_matrix = link_matrix.cpu().numpy()
-    solver = pywraplp.Solver('SolveAssignmentProblemMIP',
-                             pywraplp.Solver.CBC_MIXED_INTEGER_PROGRAMMING)
-    y_det = {}
-    y_new = {}
-    y_end = {}
-    y_link = {}
-    for i in range(len(cls_score)):
-        y_det[i] = solver.BoolVar('y_det[%i]' % i)
-        y_new[i] = solver.BoolVar('y_new[%i]' % i)
-        y_end[i] = solver.BoolVar('y_end[%i]' % i)
-    w_link_y = []
-    for j in range(num_pred):
-        y_link[j] = {}
-        for k in range(num_det):
-            y_link[j][k] = solver.BoolVar(f'y_link[{j}, {k}]')
-            w_link_y.append(y_link[j][k] * link_matrix[j, k])
-    w_det_y = [y_det[i] * cls_score[i] for i in range(len(cls_score))]
-    w_new_y = [y_new[i] * new_score[i] for i in range(len(cls_score))]
-    w_end_y = [y_end[i] * end_score[i] for i in range(len(cls_score))]
+    x = {}  # match variables
+    y = {}  # new track variables
+    z = {}  # end track variables
 
-    # Objective
-    solver.Maximize(solver.Sum(w_det_y + w_new_y + w_end_y + w_link_y))
+    # Define variables
+    for i in range(num_tracks):
+        for j in range(num_dets):
+            if link_scores[i, j] >= link_thresh:
+                x[i, j] = solver.IntVar(0, 1, f"x_{i}_{j}")
+    for j in range(num_dets):
+        if start_scores[j] >= start_thresh:
+            y[j] = solver.IntVar(0, 1, f"y_{j}")
+    for i in range(num_tracks):
+        if end_scores[i] >= start_thresh:
+            z[i] = solver.IntVar(0, 1, f"z_{i}")
 
     # Constraints
-    for j in range(num_pred):
-        det_idx = j
-        # pred = link + end
-        solver.Add(
-            solver.Sum([y_end[det_idx], (-1) * y_det[det_idx]] +
-                       [y_link[j][k] for k in range(num_det)]) == 0)
+    # Each detection is assigned to one track or starts new
+    for j in range(num_dets):
+        terms = []
+        for i in range(num_tracks):
+            if (i, j) in x:
+                terms.append(x[i, j])
+        if j in y:
+            terms.append(y[j])
+        if terms:
+            solver.Add(solver.Sum(terms) <= 1)
 
-    for k in range(num_det):
-        det_idx = num_pred + k
-        # det = link + start
-        solver.Add(
-            solver.Sum([y_new[det_idx], (-1) * y_det[det_idx]] +
-                       [y_link[j][k] for j in range(num_pred)]) == 0)
+    # Each track is either linked or ended
+    for i in range(num_tracks):
+        terms = []
+        for j in range(num_dets):
+            if (i, j) in x:
+                terms.append(x[i, j])
+        if i in z:
+            terms.append(z[i])
+        if terms:
+            solver.Add(solver.Sum(terms) <= 1)
 
-    solver.Solve()
+    # Objective function (maximize matching scores)
+    objective_terms = []
+    for (i, j), var in x.items():
+        objective_terms.append(link_scores[i, j] * var)
+    for j, var in y.items():
+        objective_terms.append(start_scores[j] * var)
+    for i, var in z.items():
+        objective_terms.append(end_scores[i] * var)
 
-    assign_det = torch.zeros(len(cls_score))
-    assign_new = torch.zeros(len(cls_score))
-    assign_end = torch.zeros(len(cls_score))
-    assign_link = torch.zeros(num_pred, num_det)
+    solver.Maximize(solver.Sum(objective_terms))
 
-    for j in range(num_pred):
-        for k in range(num_det):
-            assign_link[j][k] = y_link[j][k].solution_value()
+    # Solve
+    status = solver.Solve()
 
-    for i in range(len(cls_score)):
-        assign_det[i] = y_det[i].solution_value()
-        assign_new[i] = y_new[i].solution_value()
-        assign_end[i] = y_end[i].solution_value()
+    matched = []
+    unmatched_dets = []
+    unmatched_tracks = []
 
-    matched = torch.nonzero(assign_link, as_tuple=False).tolist()
-    unmatched_detections = torch.flatten(torch.nonzero(assign_new[num_pred:], as_tuple=False)).tolist()
-    tentative_detections = torch.flatten(torch.nonzero((assign_det[num_pred:] == 0), as_tuple=False)).tolist()
+    if status == pywraplp.Solver.OPTIMAL:
+        for (i, j), var in x.items():
+            if var.solution_value() > 0.5:
+                matched.append((i, j))
+        for j, var in y.items():
+            if var.solution_value() > 0.5:
+                unmatched_dets.append(j)
+        for i, var in z.items():
+            if var.solution_value() > 0.5:
+                unmatched_tracks.append(i)
+    else:
+        print("[WARNING] MIP solver did not find an optimal solution!")
 
-    return matched, unmatched_detections, tentative_detections
-
-
-def hungarian_match(det_boxes,
-                    pred_boxes,
-                    det_scores,
-                    link_scores,
-                    w_app,
-                    w_iou,
-                    w_dis,
-                    score_threshold=0,
-                    match_threshold=0
-    ):
-    iou_matrix = boxes_iou3d_gpu(pred_boxes, det_boxes)
-    dis_matrix = boxes_dist_gpu(pred_boxes, det_boxes)
-    link_matrix = link_scores * w_app + iou_matrix * w_iou + dis_matrix * w_dis
-    link_matrix = link_matrix.cpu().numpy()
-
-    row_ind, col_ind = linear_sum_assignment(link_matrix, maximize=True)
-    valid_mask = link_matrix[row_ind, col_ind] > match_threshold
-    row_ind = row_ind[valid_mask]
-    col_ind = col_ind[valid_mask]
-
-    unmatched_detections = []
-    tentative_detections = []
-    for d in range(len(det_scores)):
-        if d not in row_ind:
-            if det_scores[d] > score_threshold:
-                unmatched_detections.append(d)
-            else:
-                tentative_detections.append(d)
-
-    matched = np.vstack((row_ind, col_ind)).T.tolist()
-
-    return matched, unmatched_detections, tentative_detections
+    return matched, unmatched_dets, unmatched_tracks
