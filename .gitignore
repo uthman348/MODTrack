@@ -1,3 +1,104 @@
 /LICENSE
 /README.md
 /data
+/doc
+/output2
+EagerMOT/nuscenes
+EagerMOT/inputs/centerpoint_yolo12_yolo12_val
+/EagerMOT/inputs/input_detection_backup
+/EagerMOT/inputs/testing
+/EagerMOT/inputs/training
+/EagerMOT/inputs/yolo12_val
+/EagerMOT/inputs/yolo12_val_format_raw
+EagerMOT/figures
+EagerMOT/TrackEval
+EagerMOT/workspace
+EagerMOT/bibtex.bib
+EagerMOT/full_debug_log.txt
+EagerMOT/terminal_log
+EagerMOT/testing_projections.ipynb
+/eagermot_formatted_detections
+/initial Pipelines
+/jmodt
+/nuscenes_tutorial.ipynb
+/evaluate_joint.py
+/result.pkl
+/tracking_output.mp4
+/train_joint_full.py
+/train_joint.py
+/YOLO_models
+/yolo_inference_results
+/jmodt_env
+
+
+
+# Keep these tracked (remove if your LICENSE/README are at JMODT root and you want them tracked)
+!LICENSE
+!README.md
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.env/
+
+# IDE
+.vscode/
+.idea/
+
+# EagerMOT data & outputs
+EagerMOT/workspace/
+#EagerMOT/inputs/
+EagerMOT/inputs/centerpoint_yolo12_yolo12_val
+/EagerMOT/inputs/input_detection_backup
+/EagerMOT/inputs/testing
+/EagerMOT/inputs/training
+/EagerMOT/inputs/yolo12_val
+/EagerMOT/inputs/yolo12_val_format_raw
+
+#EagerMOT/outputs/
+logs/
+cache/
+/output2/
+/eagermot_formatted_detections/
+/yolo_inference_results/
+
+# Big artifacts
+EagerMOT/*.pth
+EagerMOT/*.pt
+EagerMOT/*.pkl
+EagerMOT/*.npz
+EagerMOT/*.bin
+EagerMOT/*.onnx
+EagerMOT/*.ckpt
+EagerMOT/tracking_output.mp4
+
+# Notebooks (optional)
+#EagerMOT/*.ipynb
+EagerMOT/testing_projections.ipynb
+
+# TrackEval: keep code, ignore heavy data/outputs
+EagerMOT/TrackEval/data/
+EagerMOT/TrackEval/output/
+
+# Other items you listed
+EagerMOT/nuscenes
+EagerMOT/figures            # (remove this line if you WANT figures in the repo)
+EagerMOT/bibtex.bib
+EagerMOT/full_debug_log.txt
+EagerMOT/terminal_log
+
+# Top-level local stuff you had
+/jmodt_env
+/YOLO_models
+/eagermot_formatted_detections
+/yolo_inference_results
+/result.pkl
+/train_joint_full.py
+/train_joint.py
+/evaluate_joint.py
+/initial Pipelines
+/jmodt
+/nuscenes_tutorial.ipynb
+
