@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Envs
+.venv/
+env/
+*.ipynb_checkpoints
+
+# Data & generated (adjust if you actually want to commit results)
+inputs/
+workspace/
+outputs/
+logs/
+terminal_log*
+*.log
+
+# Large artifacts (use Git LFS if needed)
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.h5
+*.weights
+*.pkl
+*.npz
+*.npy
+*.tar
+*.zip
+*.mp4
+*.avi
+
+# TrackEval outputs
+TrackEval/output/
