@@ -131,3 +131,7 @@ EagerMOT/TrackEval/
 *.zip
 *.tar
 *.tar.gz
+
+# local env & outputs
+jmodt_env/
+output2/
